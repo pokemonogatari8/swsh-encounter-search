@@ -287,6 +287,8 @@ border:1px solid var(--accent);border-radius:12px;padding:10px 14px;margin-top:1
 .wxrow .wxgo-none{color:var(--sub)}
 .wxsource{color:var(--sub);font-size:12.5px;margin:8px 2px 0}
 /* エリア・天気から探す（逆引き） */
+.wxstory{display:flex;margin:0 0 8px}
+.wxstory button{flex:1 1 0;padding:10px 6px;font-size:14.5px}
 .wxmodes{display:flex;margin:0 0 14px}
 .wxmodes button{flex:1 1 0;padding:10px 8px}
 .wxrevcontrols{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:12px}
@@ -1210,9 +1212,10 @@ $("mapwrap").addEventListener("keydown",function(e){
    全366日（うるう年形式、2月29日を含む）×72エリアで持つ。
    WX_AREAS の各行は [地域, エリア名, 英語名, 天気コード列]。
    コード列の index 0 = 1月1日。コード: 0=通常,1=曇り,2=雨,3=雷雨,4=雪,5=吹雪,6=晴天,7=砂嵐,8=霧。
-   天気は実機照合（7月15日・1月1日・1月15日）に基づき補正済みで、実機の天気だけを持つ。
-   清涼湿原・集中の森・チャレンジビーチ・チャレンジロード・鍛錬平原では
-   雷雨・霧にはならず、雨・曇りになる。
+   WX_AREAS はストーリークリア前の天気。ヨロイ島の清涼湿原・集中の森・
+   チャレンジビーチ・チャレンジロード・鍛錬平原はクリア前後で天気が変わるため、
+   クリア後のコード列を WX_AFTER_CODES に持ち、切替に応じて差し替える。
+   クリア前はこの5エリアで雷雨・霧にはならず、雨・曇りになる。
    天気データ: LegoFigure11 SwSh Weather Finder を実機照合に基づき補正。 */
 var WX_CODE_NAMES=["通常","曇り","雨","雷雨","雪","吹雪","晴天","砂嵐","霧"];
 var WX_MONTH_DAYS=[31,29,31,30,31,30,31,31,30,31,30,31];
@@ -1291,6 +1294,13 @@ var WX_AREAS=[
 ["ガラル地方","ルミナスメイズの森","Glimwood Tangle","000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"],
 ["ガラル地方","第二鉱山","Galar Mine No. 2","000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"]
 ];
+/* ストーリークリア後の天気コード列（クリア前と違うヨロイ島の5エリアのみ） */
+var WX_AFTER_CODES={
+ "チャレンジビーチ":"038200606612068001060020820600610060320602180160063200100603010006000002100686000012000626206060200160000206601016026010002010630000602601002806000012601060830000106226010060120010062810216021006030206060002000601026002000106013062008010602000126060266000200013206028200100100600020606100802020601200060026001023060001016026106206020816100002060030861000620102060012",
+ "チャレンジロード":"012006100700028310621071002807601010726060620106007180060203180671020067010022106080200632706206080060071200060173060201060007160010013610720616006720001020712076001026020781012602010360712100610736180201703660010010608072006203100603702017021060816760200126000107261060107201062001001760860307200106060102607601006187216100600702006076030617602010762100066812001726",
+ "清涼湿原":"601200610000008231062100100280060101002606062100600018006023018060102006000102210608020063200620608006000210006010306020106000016001001631002061600602000102001200600120602008101260201036001210061030618020100366001001060800200623010060300201002106081606020012060010026106010020106200100106806030020010606010260060100618012610060000200600603061060201060210006682100102",
+ "鍛錬平原":"827060671206078106002082067061006032060218060106320010067013000600700210680600071200062670606020016007006260701602601000201063000760201607280600001260176083070010626021076012001006281721602100670230606070207060102600200710601063207801060270012606026600020713020602820710010060002060617002802067120006072600102306000106002617620602081610700206003781060062017062001203",
+ "集中の森":"382706066120608010600208206706100603206021806100632001006703100060000021060860007120006262060602001600700266010160260100020106300076020610028060000126017608300001062620107601200100628102160210067032060600020706010260020001060103620780106020001260602660002071032060282071001006000206061700820206012000607260010230600010610261762060208161070020600308160006201702600120"};
 /* 検索側の地域名への対応（天気表の「ガラル地方」は検索では「ガラル地方（その他）」） */
 function wxSearchRegion(region){return region==="ガラル地方"?"ガラル地方（その他）":region}
 /* 天気表のエリア名 → 検索レコードの対応。null はこの検索に出現データが無いエリア。
@@ -1338,6 +1348,7 @@ function wxIcon(w){
 var wxMonth=7,wxDay=15,wxFilter="";
 var wxRegion="ヨロイ島";
 var wxMode="date"; /* "date"=日付から探す / "area"=エリア・天気から探す */
+var wxStory="before"; /* "before"=ストーリークリア前 / "after"=ストーリークリア後 */
 var wxRevRegion="ヨロイ島",wxRevArea="清涼湿原",wxRevWeather="雨";
 function wxDateIndex(month,day){
  var n=0;for(var i=0;i<month-1;i++)n+=WX_MONTH_DAYS[i];return n+day-1}
@@ -1346,10 +1357,14 @@ function wxSetDateByIndex(n){
  n=((n%366)+366)%366;
  var m=1;while(n>=WX_MONTH_DAYS[m-1]){n-=WX_MONTH_DAYS[m-1];m++}
  wxMonth=m;wxDay=n+1}
+function wxCodesFor(row){
+ if(wxStory==="after"&&row[0]==="ヨロイ島"&&WX_AFTER_CODES[row[1]])
+  return WX_AFTER_CODES[row[1]];
+ return row[3]}
 function wxAreasFor(region,dateIdx){
  return WX_AREAS.filter(function(a){return a[0]===region}).map(function(a){
   return {region:a[0],area:a[1],en:a[2],
-   weather:WX_CODE_NAMES[+a[3].charAt(dateIdx)]}})}
+   weather:WX_CODE_NAMES[+wxCodesFor(a).charAt(dateIdx)]}})}
 var wxCountCache={};
 function wxEncounterCounts(region,area,weather){
  var key=region+"|"+area+"|"+weather;
@@ -1361,10 +1376,16 @@ function wxEncounterCounts(region,area,weather){
  wxCountCache[key]=out;return out}
 
 /* ===== エリア・天気から探す（逆引き） =====
-   実機の天気だけで日付を出す。清涼湿原・集中の森・チャレンジビーチ・
-   チャレンジロード・鍛錬平原では雷雨・霧にならないため、天気の選択肢にも出さない。 */
+   選択中のストーリークリア前／後に対応する天気で日付を出す。
+   クリア前の清涼湿原・集中の森・チャレンジビーチ・チャレンジロード・鍛錬平原では
+   雷雨・霧にならないため、天気の選択肢にも出さない。 */
 var WX_NO_THUNDER_FOG={"清涼湿原":1,"集中の森":1,"チャレンジビーチ":1,
  "チャレンジロード":1,"鍛錬平原":1};
+function wxStoryTabs(){
+ return '<div class="seg wxstory" role="group" aria-label="ストーリークリア前後の切替">'
+  +'<button type="button" id="wxStoryBefore" data-wxstory="before" aria-pressed="'+(wxStory==="before"?"true":"false")+'">ストーリークリア前</button>'
+  +'<button type="button" id="wxStoryAfter" data-wxstory="after" aria-pressed="'+(wxStory==="after"?"true":"false")+'">ストーリークリア後</button>'
+  +"</div>"}
 function wxModeTabs(){
  return '<div class="seg wxmodes" role="group" aria-label="天気一覧の探し方">'
   +'<button type="button" id="wxModeDate" data-wxmode="date" aria-pressed="'+(wxMode==="date"?"true":"false")+'">日付から探す</button>'
@@ -1377,7 +1398,7 @@ function wxRevRow(){
   wxRevRegion=row[0];wxRevArea=row[1]}
  return row}
 function wxWeatherAt(row,idx){
- return WX_CODE_NAMES[+row[3].charAt(idx)]}
+ return WX_CODE_NAMES[+wxCodesFor(row).charAt(idx)]}
 function wxDatesFor(row,weather){
  var out=[],idx=0;
  for(var m=1;m<=12;m++)for(var d=1;d<=WX_MONTH_DAYS[m-1];d++,idx++){
@@ -1387,7 +1408,7 @@ function wxDatesFor(row,weather){
 function wxCountFor(row,weather){
  return wxDatesFor(row,weather).length}
 function renderWeatherReverse(focusId){
- var row=wxRevRow(),noThunderFog=!!WX_NO_THUNDER_FOG[wxRevArea];
+ var row=wxRevRow(),noThunderFog=wxStory==="before"&&!!WX_NO_THUNDER_FOG[wxRevArea];
  if(noThunderFog&&wxRevWeather==="雷雨")wxRevWeather="雨";
  if(noThunderFog&&wxRevWeather==="霧")wxRevWeather="曇り";
  var dates=wxDatesFor(row,wxRevWeather);
@@ -1395,7 +1416,7 @@ function renderWeatherReverse(focusId){
   +'<p class="wxlede">天気は年ではなく<b>月日</b>で決まります。エリアと天気を選ぶと、'
   +"その天気になる月日を全366日分からすべて表示します。日付をタップすると"
   +"「日付から探す」のその月日に移動します。</p>"
-  +wxModeTabs();
+  +wxStoryTabs()+wxModeTabs();
  h+='<div class="wxrevcontrols">'
   +'<div><label class="flabel" for="wxRevRegion">地域</label><select id="wxRevRegion">'
   +WEATHER_REGIONS.map(function(rg){
@@ -1448,7 +1469,7 @@ function renderWeatherReverse(focusId){
   +"</p>"
   +'<p class="wxsource">天気データ: LegoFigure11 SwSh Weather Finder を実機照合に基づき補正'
   +"（7月15日・1月1日・1月15日に照合）</p>"
-  +'<p class="wxnote">※ 天気データは実機で一部（7月15日・1月1日・1月15日など）を照合して補正していますが、全エリア・全日付を検証できているわけではありません。参考程度にご利用ください。</p>';
+  +'<p class="wxnote">※ 天気データは実機で一部（7月15日・1月1日・1月15日など）を照合して補正していますが、全エリア・全日付を検証できているわけではありません。参考程度にご利用ください。ヨロイ島の一部エリアはストーリークリア前後で天気が変わります。</p>';
  $("weatherbody").innerHTML=h;
  if(focusId){var el=$(focusId);if(el)el.focus()}}
 function renderWeather(focusId){
@@ -1465,7 +1486,8 @@ function renderWeather(focusId){
    ||a.area.localeCompare(b.area,"ja",{numeric:true})});
  var h="<h2>日付ごとのエリア天気</h2>"
   +'<p class="wxlede">天気は年ではなく<b>月日</b>で決まります。年を進めても、月日が同じなら天気は変わりません。'
-  +"全366日（2月29日含む）・72エリア分を表示しています。</p>"+wxModeTabs();
+  +"全366日（2月29日含む）・72エリア分を表示しています。</p>"
+  +wxStoryTabs()+wxModeTabs();
  h+='<div class="wxcontrols"><div class="wxdaterow">'
   +'<div class="wxdatefield"><label class="flabel" for="wxMonth">月</label><select id="wxMonth">'
   +WX_MONTH_DAYS.map(function(_,i){
@@ -1516,7 +1538,7 @@ function renderWeather(focusId){
   +"「出現データなし」のエリアは、この検索に収録された出現がありません。</p>"
   +'<p class="wxsource">天気データ: LegoFigure11 SwSh Weather Finder を実機照合に基づき補正'
   +"（7月15日・1月1日・1月15日に照合）</p>"
-  +'<p class="wxnote">※ 天気データは実機で一部（7月15日・1月1日・1月15日など）を照合して補正していますが、全エリア・全日付を検証できているわけではありません。参考程度にご利用ください。</p>';
+  +'<p class="wxnote">※ 天気データは実機で一部（7月15日・1月1日・1月15日など）を照合して補正していますが、全エリア・全日付を検証できているわけではありません。参考程度にご利用ください。ヨロイ島の一部エリアはストーリークリア前後で天気が変わります。</p>';
  $("weatherbody").innerHTML=h;
  if(focusId){var el=$(focusId);if(el)el.focus()}}
 /* 天気一覧のエリア行 → 既存検索へ連携（エリア＋当日の天気、種別はすべて） */
@@ -1550,6 +1572,9 @@ $("weatherbody").addEventListener("change",function(e){
  else if(e.target.id==="wxRevArea"){
   wxRevArea=e.target.value;renderWeather("wxRevArea")}});
 $("weatherbody").addEventListener("click",function(e){
+ var story=e.target.closest("[data-wxstory]");
+ if(story){wxStory=story.dataset.wxstory;
+  renderWeather(wxStory==="after"?"wxStoryAfter":"wxStoryBefore");return}
  var mode=e.target.closest("[data-wxmode]");
  if(mode){wxMode=mode.dataset.wxmode;
   renderWeather(wxMode==="area"?"wxModeArea":"wxModeDate");return}
